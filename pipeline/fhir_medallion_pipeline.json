@@ -1,0 +1,234 @@
+{
+  "name": "fhir_medallion_pipeline",
+  "description": "Orchestrates incremental FHIR API ingestion across Patient -> Encounter -> Observation -> Condition, followed by Gold analytical view creation.",
+  "properties": {
+    "parameters": {
+      "start_date": {
+        "type": "string",
+        "defaultValue": "2026-12-10"
+      },
+      "num_days": {
+        "type": "int",
+        "defaultValue": 3
+      },
+      "page_size": {
+        "type": "int",
+        "defaultValue": 50
+      },
+      "max_pages_per_day": {
+        "type": "int",
+        "defaultValue": 10
+      }
+    },
+    "activities": [
+      {
+        "name": "Ingest_Patient",
+        "type": "SynapseNotebook",
+        "dependsOn": [],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 15
+        },
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "01_ingest_fhir_medallion",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "resource_name": {
+              "value": "Patient",
+              "type": "string"
+            },
+            "start_date": {
+              "value": "@pipeline().parameters.start_date",
+              "type": "string"
+            },
+            "num_days": {
+              "value": "@pipeline().parameters.num_days",
+              "type": "int"
+            },
+            "page_size": {
+              "value": "@pipeline().parameters.page_size",
+              "type": "int"
+            },
+            "max_pages_per_day": {
+              "value": "@pipeline().parameters.max_pages_per_day",
+              "type": "int"
+            },
+            "pipeline_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Ingest_Encounter",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "Ingest_Patient",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 15
+        },
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "01_ingest_fhir_medallion",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "resource_name": {
+              "value": "Encounter",
+              "type": "string"
+            },
+            "start_date": {
+              "value": "@pipeline().parameters.start_date",
+              "type": "string"
+            },
+            "num_days": {
+              "value": "@pipeline().parameters.num_days",
+              "type": "int"
+            },
+            "page_size": {
+              "value": "@pipeline().parameters.page_size",
+              "type": "int"
+            },
+            "max_pages_per_day": {
+              "value": "@pipeline().parameters.max_pages_per_day",
+              "type": "int"
+            },
+            "pipeline_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Ingest_Observation",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "Ingest_Encounter",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 15
+        },
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "01_ingest_fhir_medallion",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "resource_name": {
+              "value": "Observation",
+              "type": "string"
+            },
+            "start_date": {
+              "value": "@pipeline().parameters.start_date",
+              "type": "string"
+            },
+            "num_days": {
+              "value": "@pipeline().parameters.num_days",
+              "type": "int"
+            },
+            "page_size": {
+              "value": "@pipeline().parameters.page_size",
+              "type": "int"
+            },
+            "max_pages_per_day": {
+              "value": "@pipeline().parameters.max_pages_per_day",
+              "type": "int"
+            },
+            "pipeline_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Ingest_Condition",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "Ingest_Observation",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 15
+        },
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "01_ingest_fhir_medallion",
+            "type": "NotebookReference"
+          },
+          "parameters": {
+            "resource_name": {
+              "value": "Condition",
+              "type": "string"
+            },
+            "start_date": {
+              "value": "@pipeline().parameters.start_date",
+              "type": "string"
+            },
+            "num_days": {
+              "value": "@pipeline().parameters.num_days",
+              "type": "int"
+            },
+            "page_size": {
+              "value": "@pipeline().parameters.page_size",
+              "type": "int"
+            },
+            "max_pages_per_day": {
+              "value": "@pipeline().parameters.max_pages_per_day",
+              "type": "int"
+            },
+            "pipeline_run_id": {
+              "value": "@pipeline().RunId",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Create_Gold_Views",
+        "type": "SynapseNotebook",
+        "dependsOn": [
+          {
+            "activity": "Ingest_Condition",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "retry": 1,
+          "retryIntervalInSeconds": 15
+        },
+        "typeProperties": {
+          "notebook": {
+            "referenceName": "02_create_gold_views",
+            "type": "NotebookReference"
+          },
+          "parameters": {}
+        }
+      }
+    ]
+  }
+}
